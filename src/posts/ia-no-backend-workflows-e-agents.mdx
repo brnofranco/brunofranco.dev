@@ -1,0 +1,63 @@
+---
+id: ia-no-backend-workflows-e-agents
+title: 'IA no Backend: Workflows e Agents'
+slug: ia-no-backend-workflows-e-agents
+preview: >-
+  Com a popularização das LLMs, muitos sistemas criaram novas funcionalidades
+  que utilizam IA em seu processo. Sistemas que não são relacionados com IA,
+  como no caso dos aplicativos de bancos, dependem de integração com provedores
+  de terceiros para disponibilizar esses recursos.
+date: '2026-12-16T13:30:19.441Z'
+coverPath: /images/posts/ia-no-backend-workflows-e-agents.jpg
+categories:
+  - id: inteligencia-artificial
+    title: Inteligencia Artificial
+  - id: ia-no-backend
+    title: IA no Backend
+  - id: workflow
+    title: Workflow
+  - id: agent
+    title: Agent
+---
+Com a popularização das LLMs, muitos sistemas criaram novas funcionalidades que utilizam IA em seu processo. Sistemas que não são relacionados com IA, como no caso dos aplicativos de bancos, dependem de integração com provedores de terceiros para disponibilizar esses recursos. Portanto, os provedores mais famosos como OpenAI e Anthropic passaram a disponibilizar APIs protegidas para que outros sistemas possam fazer interação com seus modelos.
+
+O cenário inicial, marcado por modelos menos capazes e relativamente caros, evoluiu para um mercado com modelos mais inteligentes e preços mais acessíveis, principalmente pelo aumento de concorrência entre os provedores. Atualmente, todos os setores estão buscando utilizar LLMs para auxiliar seus usuários.
+
+Neste post, quero apresentar 2 padrões de construção que foram criados para otimizar os resultados dos modelos em integrações no backend.  
+
+## Desafio
+
+As LLMs trouxeram um novo desafio para as integrações devido à variabilidade de suas respostas. Dependendo das configurações de geração e da implementação do provedor, uma mesma entrada pode produzir resultados diferentes, mesmo utilizando o mesmo modelo e prompt. Tendo isso em mente, ao trabalhar com integrações de modelos é ideal montar uma arquitetura que vise ao máximo a redução de alucinações.
+
+A base dos padrões segue exatamente este princípio: aplicar boas práticas de prompt engineering, quebrando o problema em contextos menores e fazendo avaliações. Então, por menor que seja a integração inicial, tenha em mente que qualquer evolução será uma oportunidade de refatoração para aplicar conceitos de algum desses padrões de construção.
+
+Desde o GPT 3.5 percebemos que fazer one-shot prompt não traz os melhores resultados. Por mais inteligentes que sejam os modelos hoje, eles ainda alucinam quando não estão bem estruturados. Conto por experiência própria, pude observar o resultado de uma integração se deteriorando à medida que novas informações eram incluídas no processo. Para resolver esse problema, segui com a padrão de Workflow.
+
+## Workflow
+
+O padrão Workflow consiste em quebrar um fluxo complexo em etapas menores e bem definidas, assim fazendo mais chamadas para os modelos. A proposta é que o contexto de cada  chamada seja enxuto e objetivo. Portanto, o ideal é dividir o fluxo em etapas suficientes para que cada uma tenha uma responsabilidade clara, sem adicionar complexidade desnecessária ao processo.
+
+Para ficar mais claro, pegue o exemplo de uma integração que envia emails automáticos para responder a solicitações de suporte ao cliente com IA. O cliente manda um email perguntando por que seu pedido atrasou. A integração one-shot precisa no mesmo prompt: avaliar o tipo de dúvida, identificar o sentimento do texto, buscar dados e montar resposta ideal. Até pode funcionar para exemplos mais simples e bem explícitos, mas quando chegar em casos adversos, terá muita probabilidade de alucinar e entregar respostas incoerentes.
+
+Neste caso, o ideal seria quebrar esse fluxo em pelo menos 3 etapas: uma requisição para avaliar o tipo de dúvida e o sentimento; outra para definir quais informações precisam ser consultadas; e uma última para montar a resposta final. Em cada etapa, deve ser disponibilizado tools específicas e instruções mais detalhadas para ajudar a IA a resolver aquele problema, assim o seu resultado é insumo para a próxima requisição. Esse é um exemplo de uso com estratégia de chaining. Confira as principais estratégias para se trabalhar com Workflows:
+
+- **Chaining:** a ideia é acorrentar uma chamada na outra, no caso, quebrando o fluxo em etapas menores e cada resultado é usado no prompt da próxima.
+- **Parallelization:** quebrar o fluxo em requisições que podem ser executadas em paralelo e consolidadas no final quando tiver todos os resultados, assim economizando tempo no processo.
+- **Routing:** criar fluxos alternativos em casos específicos, a IA identifica algum tipo mapeado e de acordo com esse tipo pode seguir um fluxo específico.
+- **Orchestrator:** delegar que a IA identifique e quebre o fluxo em sub-tarefas que são executadas separadamente e depois têm seus resultados consolidados.
+- **Evaluator:** avaliar o resultado de uma etapa anterior com base em critérios predefinidos. Caso o resultado não atenda aos requisitos mínimos, uma nova tentativa poderá ser realizada com orientações adicionais, respeitando um limite de tentativas.
+
+O ideal é montar um fluxo que combine várias estratégias para melhor atender o problema. 
+
+## Agent
+
+Agora, quando o fluxo de execução não puder ser completamente definido antecipadamente, podemos utilizar o padrão de Agents. Esse padrão dá autonomia para a IA decidir quais ações executar, quais ferramentas utilizar e quando uma tarefa está concluída. Estes casos geralmente são muito complexos ou imprevisíveis. O padrão funciona em um fluxo de feedback contínuo, sempre que surgir dúvida deve utilizar dos recursos disponíveis e avaliar novamente o resultado.
+
+O agente precisa ter autonomia para decidir quais ferramentas utilizar e em qual ordem. Para isso, deve contar com um conjunto de ferramentas bem definidas, com descrições e responsabilidades claras, que permitam executar diferentes ações de acordo com o contexto. Ao mesmo tempo que é uma abordagem mais flexível, é também mais difícil de garantir sucesso.
+
+Para exemplificar, vamos agora pensar numa integração que investiga o status de um pedido. Um fluxo one-shot pode entupir o contexto com possibilidades e alucinar no que deveria fazer em cenários mais complexos. No modelo agêntico, o agente pode primeiro ver as informações do pedido chamando uma tool, depois percebendo que precisa de mais detalhes da transportadora, chama uma nova tool, e assim vai fazendo requisições até consolidar um resultado final.
+
+## Referências
+
+- [Langchain - Workflows and Agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents#prompt-chaining)
+- [Building With Claude API](https://anthropic-partners.skilljar.com/claude-with-the-anthropic-api)
